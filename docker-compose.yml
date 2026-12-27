@@ -1,0 +1,79 @@
+# Local development and demo stack.
+#   docker compose up --build            everything except speech synthesis
+#   docker compose --profile tts up      also runs Kokoro (first start downloads a ~2 GB image)
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: collectwise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-collectwise}
+      POSTGRES_DB: collectwise
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U collectwise -d collectwise"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: ${INSTALL_DEV:-true}
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://collectwise:${POSTGRES_PASSWORD:-collectwise}@postgres:5432/collectwise
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      # Evaluation reports are written here so they survive the container.
+      - ./backend/evals/reports:/app/evals/reports
+
+  worker:
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: ${INSTALL_DEV:-true}
+    command: ["arq", "app.workers.settings.WorkerSettings"]
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://collectwise:${POSTGRES_PASSWORD:-collectwise}@postgres:5432/collectwise
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+
+  kokoro:
+    profiles: ["tts"]
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:${KOKORO_TAG:-latest}
+    ports:
+      - "127.0.0.1:8880:8880"
+
+volumes:
+  postgres-data:

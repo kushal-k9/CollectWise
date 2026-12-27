@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  /* The only accent. Primary actions and the active navigation item, nothing else. */
+  --color-accent: #14532d;
+  --color-accent-hover: #0f3f22;
+
+  /* Chart marks: one muted hue in two steps. */
+  --color-chart: #1f6b45;
+  --color-chart-soft: #9db8a7;
+
+  --shadow-overlay: 0 10px 30px -8px rgb(24 24 27 / 0.18), 0 1px 2px rgb(24 24 27 / 0.06);
+
+  --animate-fade-in: fade-in 120ms ease-out;
+  --animate-slide-in-right: slide-in-right 160ms ease-out;
+  --animate-slide-in-left: slide-in-left 160ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(16px);
+      opacity: 0;
+    }
+  }
+  @keyframes slide-in-left {
+    from {
+      transform: translateX(-16px);
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-white text-sm text-zinc-900 antialiased;
+    font-feature-settings: "cv11", "calt";
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-zinc-900/50;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

@@ -1,0 +1,121 @@
+# Render Blueprint for the CollectWise backend: API, Postgres and Redis.
+#
+# Deploy: Render dashboard > New > Blueprint > pick this repository and set
+# "Blueprint Path" to backend/render.yaml. Render then creates everything below
+# and redeploys the API on every push that touches backend/.
+#
+# All paths in this file are relative to the repository root, not to backend/.
+
+databases:
+  - name: collectwise-db
+    plan: free # Free Postgres is deleted after 30 days. Use basic-256mb or larger to keep data.
+    region: singapore
+    databaseName: collectwise
+    user: collectwise
+    postgresMajorVersion: "16"
+
+services:
+  - type: keyvalue
+    name: collectwise-redis
+    plan: free
+    region: singapore
+    # No external access: only services in this Render account can connect.
+    ipAllowList: []
+    # The job queue and rate-limit counters must never be evicted silently.
+    maxmemoryPolicy: noeviction
+
+  - type: web
+    # The public address becomes https://<name>.onrender.com. If you rename this
+    # (or Render adds a suffix because the name is taken), update
+    # VITE_BACKEND_URL in frontend/netlify.toml to match.
+    name: collectwise-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    # Runs migrations, then the API on Render's $PORT.
+    dockerCommand: sh scripts/render-start.sh
+    healthCheckPath: /api/v1/health
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: collectwise-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: collectwise-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      # The site is served over HTTPS, so the refresh cookie must be Secure.
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      # Background workers are not available on Render's free plan, so the ARQ
+      # worker runs inside the API container. Set to "false" if you enable the
+      # dedicated worker service at the bottom of this file.
+      - key: RUN_WORKER_IN_WEB
+        value: "true"
+
+      # --- AI providers ---
+      - key: LLM_PROVIDER
+        value: auto
+      - key: STT_PROVIDER
+        value: auto
+      - key: TTS_PROVIDER
+        value: auto
+      # Secret: Render asks for this once when the Blueprint is first applied.
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_LLM_FALLBACK_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_STT_MODEL
+        value: whisper-large-v3
+      - key: GROQ_REASONING_EFFORT
+        value: low
+
+      # CORS_ORIGINS is not set on purpose: the browser reaches the API through
+      # Netlify's /api proxy (same origin), and the voice WebSocket is
+      # authenticated by a single-use ticket rather than by origin.
+
+  # Dedicated worker (paid plan). Uncomment and set RUN_WORKER_IN_WEB to "false" above.
+  # - type: worker
+  #   name: collectwise-worker
+  #   runtime: docker
+  #   plan: starter
+  #   region: singapore
+  #   dockerfilePath: ./backend/Dockerfile
+  #   dockerContext: ./backend
+  #   dockerCommand: arq app.workers.settings.WorkerSettings
+  #   buildFilter:
+  #     paths:
+  #       - backend/**
+  #   envVars:
+  #     - key: ENVIRONMENT
+  #       value: production
+  #     - key: DATABASE_URL
+  #       fromDatabase:
+  #         name: collectwise-db
+  #         property: connectionString
+  #     - key: REDIS_URL
+  #       fromService:
+  #         type: keyvalue
+  #         name: collectwise-redis
+  #         property: connectionString
+  #     - key: JWT_SECRET
+  #       fromService:
+  #         type: web
+  #         name: collectwise-api
+  #         envVarKey: JWT_SECRET
+  #     - key: GROQ_API_KEY
+  #       sync: false
