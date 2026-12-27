@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
 
     rate_limit_enabled: bool = True
+    # Public demo deployments only: allows the demo seed to run in production.
+    seed_demo: bool = False
 
     # AI providers. "auto" picks the real provider when it is configured and the mock otherwise.
     llm_provider: ProviderChoice = "auto"

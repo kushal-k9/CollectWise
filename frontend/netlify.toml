@@ -18,6 +18,9 @@
   #     does not proxy WebSockets
   # Not a secret. No trailing slash.
   VITE_BACKEND_URL = "https://collectwise-api.onrender.com"
+  # Shows the demo account's email and password on the login page. Pairs with
+  # SEED_DEMO in backend/render.yaml. Remove both before storing real data.
+  VITE_DEMO_LOGIN = "true"
 
 # Client-side routing: serve the app for any path that is not a file.
 # The /api proxy rule is written to dist/_redirects by the build and takes

@@ -64,6 +64,11 @@ services:
       # dedicated worker service at the bottom of this file.
       - key: RUN_WORKER_IN_WEB
         value: "true"
+      # Public demo: seeds demo@collectwise.app on first start. The password is
+      # shown on the login page, so remove this (and VITE_DEMO_LOGIN in
+      # frontend/netlify.toml) before storing real data.
+      - key: SEED_DEMO
+        value: "true"
 
       # --- AI providers ---
       - key: LLM_PROVIDER

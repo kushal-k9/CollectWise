@@ -3,6 +3,7 @@
     docker compose exec api python -m scripts.seed_demo
 
 For local development and demos only. It does nothing if the demo account already exists.
+In production it runs only when SEED_DEMO=true, for a public demo deployment.
 """
 
 import asyncio
@@ -127,8 +128,9 @@ DUE_OFFSETS = [-95, -72, -48, -33, -21, -12, -6, -2, 5, 14, 26]
 
 
 async def main() -> None:
-    if get_settings().environment == "production":
-        sys.exit("The demo seed is not for production.")
+    settings = get_settings()
+    if settings.environment == "production" and not settings.seed_demo:
+        sys.exit("The demo seed is not for production. Set SEED_DEMO=true for a public demo deployment.")
     rng = random.Random(7)
 
     async with SessionLocal() as session:
